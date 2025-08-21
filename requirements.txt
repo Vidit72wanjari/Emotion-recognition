@@ -1,11 +1,8 @@
-flask
-opencv-python
-deepface==0.0.93
-numpy==1.26.4
-tensorflow==2.15.0
-gunicorn
 streamlit
 opencv-python-headless
+deepface
+tensorflow
+keras
 numpy
-Pillow
-
+pandas
+matplotlib
