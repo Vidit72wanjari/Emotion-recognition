@@ -1,163 +1,147 @@
 import streamlit as st
-import cv2
 import numpy as np
 from deepface import DeepFace
 import pandas as pd
+from PIL import Image, ImageDraw, ImageFont
 
 st.set_page_config(page_title="Emotion Recognition", layout="centered")
 
 st.title("🎭 Real-Time Emotion Recognition")
 st.write("Detect emotions from an uploaded image or capture from your webcam.")
 
-# Load Haar Cascade
 @st.cache_resource
-def load_face_cascade():
-    return cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+def initialize_deepface():
+    """Initialize DeepFace models"""
+    try:
+        dummy_img = np.ones((48, 48, 3), dtype=np.uint8) * 128
+        DeepFace.analyze(dummy_img, actions=['emotion'], enforce_detection=False)
+        return True
+    except Exception as e:
+        st.error(f"Model initialization error: {e}")
+        return False
 
-face_cascade = load_face_cascade()
+# Initialize models
+with st.spinner("🔄 Loading emotion detection models... (This may take a moment on first run)"):
+    model_ready = initialize_deepface()
 
-# Emotion colors for better visualization
 emotion_colors = {
-    'angry': (0, 0, 255),      # Red
-    'disgust': (0, 100, 0),    # Dark Green
-    'fear': (128, 0, 128),     # Purple
-    'happy': (0, 255, 0),      # Green
-    'sad': (255, 0, 0),        # Blue
-    'surprise': (0, 255, 255), # Yellow
-    'neutral': (128, 128, 128) # Gray
+    'angry': '#FF0000',
+    'disgust': '#008000', 
+    'fear': '#800080',
+    'happy': '#00FF00',
+    'sad': '#0000FF',
+    'surprise': '#FFFF00',
+    'neutral': '#808080'
 }
 
-def detect_emotions(frame):
-    """Detect emotions in a given image frame."""
-    try:
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+def detect_emotions(image):
+    """Detect emotions using DeepFace"""
+    if not model_ready:
+        return image, [], None
         
-        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+    try:
+        img_array = np.array(image)
+        results = DeepFace.analyze(img_array, actions=['emotion'], enforce_detection=False)
+        
+        if not isinstance(results, list):
+            results = [results]
         
         emotions_detected = []
+        draw = ImageDraw.Draw(image)
         
-        for i, (x, y, w, h) in enumerate(faces):
-            face_roi = rgb[y:y + h, x:x + w]
-            
-            # Analyze with DeepFace
-            with st.spinner(f'Analyzing face {i+1}...'):
-                result = DeepFace.analyze(face_roi, actions=['emotion'], enforce_detection=False)
-                
-            if isinstance(result, list):
-                result = result[0]
-                
+        try:
+            font = ImageFont.truetype("arial.ttf", 20)
+        except:
+            font = ImageFont.load_default()
+        
+        for i, result in enumerate(results):
             emotion = result['dominant_emotion']
+            confidence = result['emotion'][emotion]
+            
             emotions_detected.append({
                 'Face': i+1,
-                'Dominant Emotion': emotion.title(),
-                'Confidence': f"{result['emotion'][emotion]:.2f}%"
+                'Emotion': emotion.title(),
+                'Confidence': f"{confidence:.1f}%"
             })
             
-            # Get color for emotion
-            color = emotion_colors.get(emotion.lower(), (0, 0, 255))
-            
-            # Draw on frame (convert back to BGR for display)
-            cv2.rectangle(frame, (x, y), (x + w, y + h), color, 2)
-            cv2.putText(frame, f"{emotion} ({result['emotion'][emotion]:.1f}%)", 
-                       (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+            if 'region' in result and result['region']:
+                region = result['region']
+                x, y, w, h = region['x'], region['y'], region['w'], region['h']
+                color = emotion_colors.get(emotion.lower(), '#FF0000')
+                
+                draw.rectangle([x, y, x+w, y+h], outline=color, width=3)
+                text = f"{emotion} ({confidence:.1f}%)"
+                draw.text((x, y-25), text, fill=color, font=font)
         
-        return frame, emotions_detected, result['emotion'] if faces.size > 0 else None
+        return image, emotions_detected, results[0]['emotion'] if results else None
         
     except Exception as e:
-        st.error(f"Error during emotion detection: {str(e)}")
-        return frame, [], None
+        st.error(f"Detection error: {str(e)}")
+        return image, [], None
 
-# Sidebar options
-option = st.sidebar.radio("Choose Input Method", ["Upload Image", "Use Webcam"])
+# Main interface
+tab1, tab2 = st.tabs(["📁 Upload Image", "📸 Use Webcam"])
 
-# ========== Upload Image ==========
-if option == "Upload Image":
-    uploaded_file = st.file_uploader("Upload an image...", type=["jpg", "jpeg", "png"])
+with tab1:
+    uploaded_file = st.file_uploader("Choose an image...", type=["jpg", "jpeg", "png"])
     
-    if uploaded_file is not None:
-        # Convert uploaded file to image
-        file_bytes = np.asarray(bytearray(uploaded_file.read()), dtype=np.uint8)
-        frame = cv2.imdecode(file_bytes, 1)
+    if uploaded_file:
+        image = Image.open(uploaded_file).convert('RGB')
         
         col1, col2 = st.columns(2)
-        
         with col1:
-            st.subheader("Original Image")
-            st.image(frame, channels="BGR", use_column_width=True)
+            st.subheader("Original")
+            st.image(image, use_column_width=True)
         
         with col2:
-            st.subheader("Emotion Detection Results")
-            # Process & detect emotions
-            result_frame, emotions_detected, emotion_scores = detect_emotions(frame.copy())
-            st.image(result_frame, channels="BGR", use_column_width=True)
+            st.subheader("Results")
+            with st.spinner("🔍 Analyzing emotions..."):
+                result_image, emotions, scores = detect_emotions(image.copy())
+            st.image(result_image, use_column_width=True)
         
-        # Display results
-        if emotions_detected:
-            st.subheader("📊 Detection Summary")
-            df = pd.DataFrame(emotions_detected)
+        if emotions:
+            st.subheader("📊 Detection Results")
+            df = pd.DataFrame(emotions)
             st.dataframe(df, use_container_width=True)
             
-            if emotion_scores:
-                st.subheader("📈 Emotion Scores")
-                emotion_df = pd.DataFrame([emotion_scores]).T
-                emotion_df.columns = ['Confidence (%)']
-                emotion_df = emotion_df.sort_values('Confidence (%)', ascending=False)
-                st.bar_chart(emotion_df)
-        else:
-            st.warning("No faces detected in the image. Please try another image with clear faces.")
+            if scores:
+                st.subheader("📈 Emotion Breakdown")
+                chart_data = pd.DataFrame([scores]).T.sort_values(0, ascending=False)
+                st.bar_chart(chart_data)
 
-# ========== Webcam ==========
-elif option == "Use Webcam":
-    st.write("📸 Click below to capture a photo from your webcam:")
+with tab2:
+    st.write("📸 Capture a photo using your camera:")
+    camera_photo = st.camera_input("Take a picture")
     
-    # Streamlit built-in webcam capture
-    picture = st.camera_input("Take a photo")
-    
-    if picture:
-        # Convert photo to OpenCV image
-        file_bytes = np.asarray(bytearray(picture.getbuffer()), dtype=np.uint8)
-        frame = cv2.imdecode(file_bytes, 1)
+    if camera_photo:
+        image = Image.open(camera_photo).convert('RGB')
         
         col1, col2 = st.columns(2)
-        
         with col1:
-            st.subheader("Captured Photo")
-            st.image(frame, channels="BGR", use_column_width=True)
+            st.subheader("Captured")
+            st.image(image, use_column_width=True)
         
         with col2:
-            st.subheader("Emotion Detection Results")
-            # Process & detect emotions
-            result_frame, emotions_detected, emotion_scores = detect_emotions(frame.copy())
-            st.image(result_frame, channels="BGR", use_column_width=True)
+            st.subheader("Results")
+            with st.spinner("🔍 Analyzing emotions..."):
+                result_image, emotions, scores = detect_emotions(image.copy())
+            st.image(result_image, use_column_width=True)
         
-        # Display results
-        if emotions_detected:
-            st.subheader("📊 Detection Summary")
-            df = pd.DataFrame(emotions_detected)
+        if emotions:
+            st.subheader("📊 Detection Results")
+            df = pd.DataFrame(emotions)
             st.dataframe(df, use_container_width=True)
-            
-            if emotion_scores:
-                st.subheader("📈 Emotion Scores")
-                emotion_df = pd.DataFrame([emotion_scores]).T
-                emotion_df.columns = ['Confidence (%)']
-                emotion_df = emotion_df.sort_values('Confidence (%)', ascending=False)
-                st.bar_chart(emotion_df)
-        else:
-            st.warning("No faces detected in the photo. Please try taking another photo.")
 
-# Sidebar info
-st.sidebar.markdown("---")
+# Sidebar
+st.sidebar.markdown("### 🎭 About")
 st.sidebar.info("""
-**About this app:**
-- Uses DeepFace for emotion detection
-- Supports 7 emotions: Happy, Sad, Angry, Fear, Surprise, Disgust, Neutral
-- Upload images or use your webcam
-- Real-time face detection with Haar Cascades
+This app detects emotions in faces using AI:
+- **7 emotions**: Happy, Sad, Angry, Fear, Surprise, Disgust, Neutral
+- **Upload images** or **use webcam**
+- **Powered by**: DeepFace & TensorFlow
 """)
 
-st.sidebar.markdown("---")
-st.sidebar.warning("""
-**Note:** 
-The webcam feature captures still photos, not live video, due to Streamlit Cloud limitations.
-""")
+if not model_ready:
+    st.sidebar.error("⚠️ Models not loaded properly. Please refresh the page.")
+else:
+    st.sidebar.success("✅ Ready for emotion detection!")
