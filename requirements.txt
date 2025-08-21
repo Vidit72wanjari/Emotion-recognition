@@ -1,8 +1,10 @@
 streamlit
-opencv-python-headless
+opencv-python-headless==4.8.1.78
 deepface==0.0.79
 torch
 torchvision
 numpy
 pandas
 matplotlib
+Pillow
+tensorflow
