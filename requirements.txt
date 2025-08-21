@@ -1,9 +1,6 @@
 streamlit
-opencv-contrib-python-headless
-deepface==0.0.79
-numpy
+deepface==0.0.75
+tensorflow==2.12.0
+numpy==1.23.5
 pandas
-matplotlib
 Pillow
-tensorflow
-protobuf
