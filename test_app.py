@@ -1,40 +1,32 @@
 import streamlit as st
-import numpy as np
 from PIL import Image
 
-st.title("🎭 Emotion Recognition Test")
-st.write("Testing basic functionality...")
+st.title("🎭 Basic Test - No ML Libraries")
+st.write("Testing if basic Streamlit deployment works...")
 
-# Test basic functionality
+# Test image upload
 uploaded_file = st.file_uploader("Upload an image...", type=["jpg", "jpeg", "png"])
 
 if uploaded_file is not None:
     image = Image.open(uploaded_file)
-    st.image(image, caption="Uploaded Image", use_column_width=True)
-    st.success("✅ Image upload works!")
+    st.image(image, caption="✅ Image upload works!", use_column_width=True)
+    st.success("Basic functionality is working!")
     
-    # Try importing DeepFace only when needed
-    try:
-        with st.spinner("Loading DeepFace..."):
-            from deepface import DeepFace
-        st.success("✅ DeepFace imported successfully!")
-        
-        # Try a simple analysis
-        try:
-            img_array = np.array(image)
-            with st.spinner("Analyzing emotions..."):
-                result = DeepFace.analyze(img_array, actions=['emotion'], enforce_detection=False)
-            
-            if isinstance(result, list):
-                result = result[0]
-            
-            st.success("✅ Emotion analysis works!")
-            st.json(result['emotion'])
-            
-        except Exception as e:
-            st.error(f"❌ Emotion analysis failed: {e}")
-            
-    except Exception as e:
-        st.error(f"❌ DeepFace import failed: {e}")
+    # Show image info
+    st.write(f"Image size: {image.size}")
+    st.write(f"Image mode: {image.mode}")
+else:
+    st.info("👆 Upload an image to test basic functionality")
 
-st.sidebar.info("This is a test version to check what works and what doesn't.")
+# Test webcam
+st.write("---")
+st.write("📸 Testing webcam capture:")
+picture = st.camera_input("Take a photo")
+
+if picture:
+    image = Image.open(picture)
+    st.image(image, caption="✅ Webcam capture works!")
+    st.success("Webcam functionality is working!")
+
+st.sidebar.success("✅ If you see this, Streamlit deployment is working!")
+st.sidebar.info("Next step: Add ML libraries one by one")
