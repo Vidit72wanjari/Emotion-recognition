@@ -1,8 +1,8 @@
 streamlit
 opencv-python-headless
 deepface==0.0.79
-tensorflow==2.15.0
-keras==2.15.0
+torch
+torchvision
 numpy
 pandas
 matplotlib
