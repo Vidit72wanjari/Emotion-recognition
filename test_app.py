@@ -1,32 +1,25 @@
 import streamlit as st
-from PIL import Image
 
-st.title("🎭 Basic Test - No ML Libraries")
-st.write("Testing if basic Streamlit deployment works...")
+st.title("🧪 Zero Dependencies Test")
+st.write("This app uses only built-in Python and Streamlit libraries.")
 
-# Test image upload
-uploaded_file = st.file_uploader("Upload an image...", type=["jpg", "jpeg", "png"])
+# Test basic Streamlit functionality
+name = st.text_input("Enter your name:")
+if name:
+    st.write(f"Hello, {name}! 👋")
 
+# Test file upload with built-in functionality
+uploaded_file = st.file_uploader("Upload any file", type=None)
 if uploaded_file is not None:
-    image = Image.open(uploaded_file)
-    st.image(image, caption="✅ Image upload works!", use_column_width=True)
-    st.success("Basic functionality is working!")
-    
-    # Show image info
-    st.write(f"Image size: {image.size}")
-    st.write(f"Image mode: {image.mode}")
-else:
-    st.info("👆 Upload an image to test basic functionality")
+    st.write(f"✅ File uploaded: {uploaded_file.name}")
+    st.write(f"File size: {uploaded_file.size} bytes")
 
-# Test webcam
-st.write("---")
-st.write("📸 Testing webcam capture:")
-picture = st.camera_input("Take a photo")
+# Test basic widgets
+slider_val = st.slider("Test slider", 0, 100, 50)
+st.write(f"Slider value: {slider_val}")
 
-if picture:
-    image = Image.open(picture)
-    st.image(image, caption="✅ Webcam capture works!")
-    st.success("Webcam functionality is working!")
+if st.button("Test Button"):
+    st.balloons()
+    st.success("✅ All basic functionality works!")
 
-st.sidebar.success("✅ If you see this, Streamlit deployment is working!")
-st.sidebar.info("Next step: Add ML libraries one by one")
+st.sidebar.info("If you see this, your Streamlit Cloud account is working fine!")
