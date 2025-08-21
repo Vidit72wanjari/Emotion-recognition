@@ -4,3 +4,8 @@ deepface==0.0.93
 numpy==1.26.4
 tensorflow==2.15.0
 gunicorn
+streamlit
+opencv-python-headless
+numpy
+Pillow
+
